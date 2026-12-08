@@ -810,6 +810,23 @@ void i2s_gpio_check_and_set(i2s_chan_handle_t handle, int gpio, uint32_t signal_
     }
 }
 
+void i2s_gpio_check_and_set_with_mode(i2s_chan_handle_t handle, int gpio, uint32_t signal_idx, bool is_input, bool is_invert, int8_t gpio_mode)
+{
+    /* Ignore the pin if pin = I2S_GPIO_UNUSED */
+    if (gpio != (int)I2S_GPIO_UNUSED) {
+        gpio_hal_iomux_func_sel(GPIO_PIN_MUX_REG[gpio], PIN_FUNC_GPIO);
+        if (is_input) {
+            /* Set direction, for some GPIOs, the input function are not enabled as default */
+            if (gpio_mode >= 0) gpio_set_direction(gpio, (gpio_mode_t)gpio_mode);
+            esp_rom_gpio_connect_in_signal(gpio, signal_idx, is_invert);
+        } else {
+            i2s_output_gpio_reserve(handle, gpio);
+            if (gpio_mode >= 0) gpio_set_direction(gpio, (gpio_mode_t)gpio_mode);
+            esp_rom_gpio_connect_out_signal(gpio, signal_idx, is_invert, 0);
+        }
+    }
+}
+
 void i2s_gpio_loopback_set(i2s_chan_handle_t handle, int gpio, uint32_t out_sig_idx, uint32_t in_sig_idx)
 {
     if (gpio != (int)I2S_GPIO_UNUSED) {

@@ -235,6 +235,18 @@ uint32_t i2s_get_source_clk_freq(i2s_clock_src_t clk_src, uint32_t mclk_freq_hz)
 void i2s_gpio_check_and_set(i2s_chan_handle_t handle, int gpio, uint32_t signal_idx, bool is_input, bool is_invert);
 
 /**
+ * @brief Check gpio validity and attach to corresponding signal
+ *
+ * @param handle        I2S channel handle
+ * @param gpio          GPIO number
+ * @param signal_idx    Signal index
+ * @param is_input      Is input gpio
+ * @param is_invert     Is invert gpio
+ * @param gpio_mode     GPIO mode enum from gpio_mode_t, or -1 to not set mode
+ */
+void i2s_gpio_check_and_set_with_mode(i2s_chan_handle_t handle, int gpio, uint32_t signal_idx, bool is_input, bool is_invert, int8_t gpio_mode);
+
+/**
  * @brief Check gpio validity and output mclk signal
  *
  * @param handle        I2S channel handle

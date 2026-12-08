@@ -266,6 +266,7 @@ typedef struct {
         uint32_t   bclk_inv: 1;    /*!< Set 1 to invert the BCLK input/output */
         uint32_t   ws_inv: 1;      /*!< Set 1 to invert the WS input/output */
     } invert_flags;                /*!< GPIO pin invert flags */
+    bool link_ports;               /*!< Set to configure pins for linking I2S_NUM_0 and I2S_NUM_1. One must be declared master, the other slave, and have the same bclk and ws pins */
 } i2s_std_gpio_config_t;
 
 /**
