@@ -517,7 +517,7 @@ static void handle_rc_disconnect (tBTA_AV_RC_CLOSE *p_rc_close)
 
     if (rc_features & BTA_AV_FEAT_RCCT) {
         esp_avrc_tg_cb_param_t param;
-        memset(&param, 0, sizeof(esp_avrc_ct_cb_param_t));
+        memset(&param, 0, sizeof(esp_avrc_tg_cb_param_t));
         param.conn_stat.connected = false;
         memcpy(param.conn_stat.remote_bda, btc_rc_cb.rc_addr, sizeof(esp_bd_addr_t));
         btc_avrc_tg_cb_to_app(ESP_AVRC_TG_CONNECTION_STATE_EVT, &param);
@@ -545,6 +545,7 @@ static void handle_rc_attributes_rsp (tAVRC_MSG_VENDOR *vendor_msg)
         //Received attribute text is not null terminated, so it's useful to know it's length
         param[i].meta_rsp.attr_length = attr_length;
         param[i].meta_rsp.attr_text = &vendor_msg->p_vendor_data[8 + attr_index];
+        param[i].meta_rsp.final_attr = i == (attr_count - 1);
 
         attr_id = vendor_msg->p_vendor_data[3 + attr_index] |
                   vendor_msg->p_vendor_data[2 + attr_index] << 8 | vendor_msg->p_vendor_data[1 + attr_index] << 16 |
@@ -557,6 +558,16 @@ static void handle_rc_attributes_rsp (tAVRC_MSG_VENDOR *vendor_msg)
 
         attr_index += attr_length + 8;
     }
+}
+
+static void handle_rc_play_status_rsp (tAVRC_MSG_VENDOR *vendor_msg)
+{
+    esp_avrc_ct_cb_param_t param;
+    memset(&param, 0, sizeof(esp_avrc_ct_cb_param_t));
+
+    param.playst_rsp.playback = vendor_msg->p_vendor_data[vendor_msg->vendor_len - 1];
+
+    btc_avrc_ct_cb_to_app(ESP_AVRC_CT_PLAY_STATUS_RSP_EVT, &param);
 }
 
 static void handle_rc_notification_rsp (tAVRC_MSG_VENDOR *vendor_msg)
@@ -805,6 +816,13 @@ static void handle_rc_metamsg_rsp (tBTA_AV_META_MSG *p_meta_msg)
         return;
     }
 
+    // handle GET_PLAY_STATUS response
+    if (p_meta_msg->code == AVRC_RSP_IMPL_STBL &&
+            vendor_msg->p_vendor_data[0] == AVRC_PDU_GET_PLAY_STATUS) {
+        handle_rc_play_status_rsp(vendor_msg);
+        return;
+    }
+
     status = AVRC_ParsResponse(p_meta_msg->p_msg, &avrc_response);
     if (status != AVRC_STS_NO_ERROR) {
         BTC_TRACE_WARNING("%s: code %d error 0x%x", __FUNCTION__, p_meta_msg->code, status);
@@ -944,7 +962,7 @@ void btc_rc_handler(tBTA_AV_EVT event, tBTA_AV *p_data)
             if ((p_data->rc_feat.peer_features & BTA_AV_FEAT_RCCT) &&
                 !(old_feats & BTA_AV_FEAT_RCCT)) {
                 esp_avrc_tg_cb_param_t param;
-                memset(&param, 0, sizeof(esp_avrc_ct_cb_param_t));
+                memset(&param, 0, sizeof(esp_avrc_tg_cb_param_t));
                 param.conn_stat.connected = true;
                 memcpy(param.conn_stat.remote_bda, btc_rc_cb.rc_addr, sizeof(esp_bd_addr_t));
                 btc_avrc_tg_cb_to_app(ESP_AVRC_CT_CONNECTION_STATE_EVT, &param);
@@ -1243,6 +1261,38 @@ static bt_status_t btc_avrc_ct_send_metadata_cmd (uint8_t tl, uint8_t attr_mask)
     return status;
 }
 
+static bt_status_t btc_avrc_ct_send_get_play_status_cmd (uint8_t tl)
+{
+    tAVRC_STS status = BT_STATUS_UNSUPPORTED;
+
+#if (AVRC_METADATA_INCLUDED == TRUE)
+    CHECK_ESP_RC_CONNECTED;
+
+    tAVRC_COMMAND avrc_cmd = {0};
+    BT_HDR *p_msg = NULL;
+
+    avrc_cmd.get_play_status.opcode = AVRC_OP_VENDOR;
+    avrc_cmd.get_play_status.status = AVRC_STS_NO_ERROR;
+    avrc_cmd.get_play_status.pdu = AVRC_PDU_GET_PLAY_STATUS;
+
+    if (btc_rc_cb.rc_features & BTA_AV_FEAT_METADATA) {
+        status = AVRC_BldCommand(&avrc_cmd, &p_msg);
+        if (status == AVRC_STS_NO_ERROR) {
+            BTA_AvMetaCmd(btc_rc_cb.rc_handle, tl, AVRC_CMD_STATUS, p_msg);
+            status = BT_STATUS_SUCCESS;
+        }
+    } else {
+        status = BT_STATUS_FAIL;
+        BTC_TRACE_DEBUG("%s: feature not supported", __FUNCTION__);
+    }
+
+#else
+    BTC_TRACE_DEBUG("%s: feature not enabled", __FUNCTION__);
+#endif
+
+    return status;
+}
+
 static bt_status_t btc_avrc_ct_send_passthrough_cmd(uint8_t tl, uint8_t key_code, uint8_t key_state)
 {
     tAVRC_STS status = BT_STATUS_UNSUPPORTED;
@@ -1400,6 +1450,10 @@ void btc_avrc_ct_call_handler(btc_msg_t *msg)
     }
     case BTC_AVRC_STATUS_API_SND_META_EVT: {
         btc_avrc_ct_send_metadata_cmd(arg->md_cmd.tl, arg->md_cmd.attr_mask);
+        break;
+    }
+    case BTC_AVRC_STATUS_API_SND_PLAY_STATUS_EVT: {
+        btc_avrc_ct_send_get_play_status_cmd(arg->md_cmd.tl);
         break;
     }
     case BTC_AVRC_STATUS_API_SND_GET_RN_CAPS_EVT: {

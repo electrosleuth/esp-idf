@@ -304,7 +304,15 @@ typedef union {
         uint8_t attr_id;                         /*!< id of metadata attribute */
         uint8_t *attr_text;                      /*!< attribute itself */
         int attr_length;                         /*!< attribute character length */
+        bool final_attr;                         /*!< indicates this is the final attribute of the update */
     } meta_rsp;                                  /*!< metadata attributes response */
+
+    /**
+     * @brief ESP_AVRC_CT_PLAY_STATUS_RSP_EVT
+     */
+    struct avrc_ct_play_status_rsp_param {
+        esp_avrc_playback_stat_t playback;       /*!< playback status */
+    } playst_rsp;                                /*!< play status response */
 
     /**
      * @brief ESP_AVRC_CT_CHANGE_NOTIFY_EVT
@@ -531,6 +539,8 @@ esp_err_t esp_avrc_ct_send_set_absolute_volume_cmd(uint8_t tl, uint8_t volume);
  *                  - ESP_FAIL: others
  */
 esp_err_t esp_avrc_ct_send_metadata_cmd(uint8_t tl, uint8_t attr_mask);
+
+esp_err_t esp_avrc_ct_send_get_play_status_cmd(uint8_t tl);
 
 
 /**
